@@ -4243,3 +4243,14 @@ fetchModels(GET ${url}/v1/models, connection.ts:90) → pickModelListRows(data)
 **MODEL_MATRIX §1.3 补录**（三条观望，均未准入）：Bernini-R 1.3B、Kandinsky 6.0 Video Lite、FLUX 3 Image Klein。体积/许可为社区页与镜像口径（HF 直连失败），标注「未核实」者不得据以动手。
 
 **门禁**：gate → route `lao-gui`（act-1e687f99）→ return；本波只改文档（MODEL_MATRIX/DEV_BACKLOG/MASTER_LOG），零代码、零装机、未 push。
+
+### 184 联网模型归属标注（2026-11-07，大王报障：qwen3.8 无「联网」标记）
+
+- **现象**：新 App 模型面板出现 `qwen3.8-flash`（百炼 API key，非本地模型），卡片只有名字与「加载」按钮，与本地模型无法区分。
+- **处置（大王定稿：用词「联网」、顶栏一起标）**：
+  - `ChatPalModelPickerSheet`：`model.origin === REMOTE` → 标题行新增「联网」徽章（`badgeOnline`，tertiary 语义色；本地卡不渲染）。
+  - `ChatHeader`：活动模型为远程时胶囊显示 `qwen3.8-flash · 联网`。
+  - l10n 新增 `models.labels.onlineModel`（en: Online / zh: 联网）；其他语言按既有回退规则显示英文。
+- **门禁**：TDD 红→绿（两条新增用例先红后绿）；`yarn l10n:validate` 通过；tsc 0 错；全量 jest **353 套 / 4954 例 / 318 快照全绿**（`JEST_RC=0`）。
+- **边界**：纯展示层，不动加载/选择/推理与数据；既有隐私提示用词为「远程」，本次按大王指定用「联网」，两处文案后续若要统一另行裁定。
+- **真机**：APK 已重建（`BUILD SUCCESSFUL in 4m17s`，21:12 产物）；K90 再次掉线（当时仅小米 13 Ultra / REDMI K Pad 在线），**覆盖安装与真机核验待重连补做**——本条状态以此为准，未在真机确认前不得称已验收。

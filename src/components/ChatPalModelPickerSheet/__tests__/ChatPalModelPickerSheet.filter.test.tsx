@@ -1,9 +1,10 @@
 import React from 'react';
 import {Keyboard} from 'react-native';
 
-import {render as baseRender} from '../../../../jest/test-utils';
+import {render as baseRender, within} from '../../../../jest/test-utils';
 import {createModel} from '../../../../jest/fixtures/models';
-import {ModelType} from '../../../utils/types';
+import {ModelOrigin, ModelType} from '../../../utils/types';
+import {l10n} from '../../../locales';
 
 import {ChatPalModelPickerSheet} from '../ChatPalModelPickerSheet';
 import {modelStore} from '../../../store';
@@ -37,6 +38,15 @@ const imageGenModel = createModel({
   filename: 'sd35_medium_q4_k_m.gguf',
   isDownloaded: true,
   modelType: ModelType.LLM,
+});
+
+// 联网（远程）模型：来自远端服务器（百炼等），卡面需带归属徽章
+const remoteModel = createModel({
+  id: 'remote-qwen38',
+  name: 'qwen3.8-flash',
+  isDownloaded: true,
+  modelType: ModelType.LLM,
+  origin: ModelOrigin.REMOTE,
 });
 
 describe('ChatPalModelPickerSheet LLM 过滤与中文简称（冒烟）', () => {
@@ -79,5 +89,23 @@ describe('ChatPalModelPickerSheet LLM 过滤与中文简称（冒烟）', () => 
     expect(getByText('通义千问 4B（4B_Q4）')).toBeTruthy();
     // 原始文件名不再展示
     expect(queryByText('Qwen3.5-4B-Uncensored-Q4_K_M')).toBeNull();
+  });
+
+  it('联网（远程）模型卡显示「联网」归属徽章，本地模型卡不显示', () => {
+    (modelStore as any).models = [llmModel, remoteModel];
+    const {getByTestId} = render(
+      <ChatPalModelPickerSheet
+        isVisible
+        chatInputHeight={0}
+        onClose={jest.fn()}
+      />,
+    );
+    const onlineLabel = l10n.en.models.labels.onlineModel;
+    expect(
+      within(getByTestId('picker-card-remote-qwen38')).getByText(onlineLabel),
+    ).toBeTruthy();
+    expect(
+      within(getByTestId('picker-card-llm-qwen')).queryByText(onlineLabel),
+    ).toBeNull();
   });
 });

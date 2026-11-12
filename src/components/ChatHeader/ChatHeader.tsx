@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useContext} from 'react';
 import {Platform, View, TouchableOpacity, Text} from 'react-native';
 import {observer} from 'mobx-react';
 
@@ -20,6 +20,8 @@ import {
   getModelDisplayName,
   BUTLER_DISPLAY_NAME,
 } from '../../utils/modelDisplayNames';
+import {L10nContext} from '../../utils';
+import {ModelOrigin} from '../../utils/types';
 
 export const ChatHeader: React.FC<{
   onModelPickerPress?: () => void;
@@ -27,6 +29,7 @@ export const ChatHeader: React.FC<{
   onPhoneCallPress?: () => void;
 }> = observer(({onModelPickerPress, onPhoneCallPress}) => {
   const theme = useTheme();
+  const l10n = useContext(L10nContext);
 
   // PHONE_SPEC §3.1：SenseVoice 未就绪 → 电话入口禁用（半透明示禁用，点击提示引导）
   const phoneReady = audioStore.asrState === 'ready';
@@ -66,6 +69,8 @@ export const ChatHeader: React.FC<{
     : promptWriter.isLoaded
       ? BUTLER_DISPLAY_NAME
       : '选模型';
+  // 联网（远程服务器）模型：胶囊带归属后缀，提醒对话已离开本机
+  const isRemoteModel = activeModel?.origin === ModelOrigin.REMOTE;
 
   return (
     <View style={styles.wrapper}>
@@ -88,7 +93,8 @@ export const ChatHeader: React.FC<{
                   ...theme.typography.captionS,
                   color: theme.colors.primary,
                 }}>
-                {modelShort} ⌄
+                {modelShort}
+                {isRemoteModel ? ` · ${l10n.models.labels.onlineModel}` : ''} ⌄
               </Text>
             </TouchableOpacity>
           )}

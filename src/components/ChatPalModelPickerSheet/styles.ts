@@ -127,6 +127,17 @@ export const createStyles = ({theme}: {theme: Theme}) =>
       paddingHorizontal: theme.spacing.xs,
       overflow: 'hidden',
     },
+    // 联网（远程服务器）模型归属徽章：语义色用 tertiary，与已加载/管家徽章区分
+    badgeOnline: {
+      ...theme.typography.captionS,
+      fontWeight: '600',
+      color: theme.colors.tertiary,
+      borderWidth: 1,
+      borderColor: theme.colors.tertiary,
+      borderRadius: theme.radius[theme.shapeRoles.pill],
+      paddingHorizontal: theme.spacing.xs,
+      overflow: 'hidden',
+    },
     cardNote: {
       ...theme.typography.captionS,
       color: theme.colors.onSurfaceVariant,

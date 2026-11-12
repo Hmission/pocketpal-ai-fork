@@ -232,7 +232,8 @@
       "unknownGroup": "未知",
       "availableToUse": "可使用",
       "availableToDownload": "可下载",
-      "useAddButtonForMore": "点击 + 按钮添加更多模型"
+      "useAddButtonForMore": "点击 + 按钮添加更多模型",
+      "onlineModel": "联网"
     },
     "vision": "视觉",
     "mmproj": "投影仪",

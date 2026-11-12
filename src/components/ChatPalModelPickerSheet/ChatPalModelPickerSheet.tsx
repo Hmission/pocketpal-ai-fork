@@ -1,4 +1,4 @@
-import React, {useRef, useEffect} from 'react';
+import React, {useRef, useEffect, useContext} from 'react';
 import {View, Keyboard, Pressable, Text as RNText} from 'react-native';
 import {observer} from 'mobx-react';
 import BottomSheet, {BottomSheetScrollView} from '@gorhom/bottom-sheet';
@@ -10,7 +10,8 @@ import {Progress} from '../ui/Progress';
 import {Chip} from '../ui/Chip';
 import {modelStore} from '../../store';
 import {CustomBackdrop} from '../Sheet/CustomBackdrop';
-import {getModelSkills, Model} from '../../utils';
+import {getModelSkills, Model, L10nContext} from '../../utils';
+import {ModelOrigin} from '../../utils/types';
 import {
   getModelDisplayNameWithParams,
   isChatSelectable,
@@ -79,6 +80,7 @@ export const ChatPalModelPickerSheet = observer(
     chatInputHeight,
   }: ChatPalModelPickerSheetProps) => {
     const theme = useTheme();
+    const l10n = useContext(L10nContext);
     const styles = createStyles({theme});
     const bottomSheetRef = useRef<BottomSheet>(null);
 
@@ -181,6 +183,11 @@ export const ChatPalModelPickerSheet = observer(
               <RNText style={styles.itemTitle} numberOfLines={1}>
                 {getModelDisplayNameWithParams(model)}
               </RNText>
+              {model.origin === ModelOrigin.REMOTE ? (
+                <RNText style={styles.badgeOnline}>
+                  {l10n.models.labels.onlineModel}
+                </RNText>
+              ) : null}
               {butlerResident ? (
                 <RNText style={styles.badgeResident}>管家驻场</RNText>
               ) : isActiveModel ? (
@@ -237,7 +244,7 @@ export const ChatPalModelPickerSheet = observer(
           </Pressable>
         );
       },
-      [styles, handleModelSelect, loadElapsedS],
+      [styles, l10n, handleModelSelect, loadElapsedS],
     );
 
     // If the snapPoints not memoized, the sheet gets closed when the tab is changed for the first time.

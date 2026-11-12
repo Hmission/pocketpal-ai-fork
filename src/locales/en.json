@@ -232,7 +232,8 @@
       "unknownGroup": "Unknown",
       "availableToUse": "Ready to Use",
       "availableToDownload": "Available to Download",
-      "useAddButtonForMore": "Use + button to find more models"
+      "useAddButtonForMore": "Use + button to find more models",
+      "onlineModel": "Online"
     },
     "vision": "Vision",
     "mmproj": "Projector",

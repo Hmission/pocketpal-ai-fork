@@ -3,7 +3,10 @@ import {StyleSheet} from 'react-native';
 import {render, fireEvent} from '../../../../jest/test-utils';
 import {ChatHeader} from '../ChatHeader';
 import {themeFixtures} from '../../../../jest/fixtures/theme';
-import {chatSessionStore} from '../../../store';
+import {chatSessionStore, modelStore} from '../../../store';
+import {createModel} from '../../../../jest/fixtures/models';
+import {ModelOrigin, ModelType} from '../../../utils/types';
+import {l10n} from '../../../locales';
 
 // CHAT_UI_SPEC §21：电话入口依赖 SenseVoice 就绪态（mock 可控）
 const mockAsrState = {value: 'ready'};
@@ -60,6 +63,33 @@ describe('ChatHeader', () => {
     expect(getByTestId('header-left')).toBeTruthy();
     expect(getByTestId('header-right')).toBeTruthy();
     expect(getByTestId('chat-header-title')).toBeTruthy();
+  });
+
+  it('远程模型为活动模型时，胶囊带「· 联网」归属后缀', () => {
+    const remoteModel = createModel({
+      id: 'remote-qwen38',
+      name: 'qwen3.8-flash',
+      isDownloaded: true,
+      modelType: ModelType.LLM,
+      origin: ModelOrigin.REMOTE,
+    });
+    const prevModels = (modelStore as any).models;
+    const prevActiveId = (modelStore as any).activeModelId;
+    (modelStore as any).models = [remoteModel];
+    (modelStore as any).activeModelId = 'remote-qwen38';
+    try {
+      const {getByText} = render(
+        <ChatHeader onModelPickerPress={jest.fn()} />,
+        {
+          withSafeArea: true,
+        },
+      );
+      const label = l10n.en.models.labels.onlineModel;
+      expect(getByText(new RegExp(`qwen3\\.8-flash · ${label}`))).toBeTruthy();
+    } finally {
+      (modelStore as any).models = prevModels;
+      (modelStore as any).activeModelId = prevActiveId;
+    }
   });
 
   it('applies correct styles when header divider should not be shown', () => {
