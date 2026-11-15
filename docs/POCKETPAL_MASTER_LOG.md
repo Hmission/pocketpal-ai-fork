@@ -4244,7 +4244,7 @@ fetchModels(GET ${url}/v1/models, connection.ts:90) → pickModelListRows(data)
 
 **门禁**：gate → route `lao-gui`（act-1e687f99）→ return；本波只改文档（MODEL_MATRIX/DEV_BACKLOG/MASTER_LOG），零代码、零装机、未 push。
 
-### 184 联网模型归属标注（2026-11-07，大王报障：qwen3.8 无「联网」标记）
+### 185 联网模型归属标注（2026-11-07，大王报障：qwen3.8 无「联网」标记）
 
 - **现象**：新 App 模型面板出现 `qwen3.8-flash`（百炼 API key，非本地模型），卡片只有名字与「加载」按钮，与本地模型无法区分。
 - **处置（大王定稿：用词「联网」、顶栏一起标）**：
