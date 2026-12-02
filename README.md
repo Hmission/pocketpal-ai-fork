@@ -185,6 +185,91 @@ cd ios && pod install && open PocketPal.xcodeproj
 
 开发环境与常用命令详见 [AGENTS.md](AGENTS.md) 与 [docs/getting_started.md](docs/getting_started.md)。
 
+## 📥 生图模型下载源与手动安装 / Model Download Sources & Manual Install
+
+> **App 内「设置 → 模型」可直接下载生图模型**（v2.0.2 起下载中断会自动重试并从断点续传，不再一次断流就整次失败）。
+> 如果网络不稳或想用下载工具加速，可按本节从源站手动下载；放入手机目录后回到 App 下拉刷新即可识别。
+>
+> The in-app model page downloads these models directly. If your network keeps dropping, download from the sources below with a resumable downloader (ADM / IDM / aria2), place the files in the paths below, then pull-to-refresh in the app.
+
+**放置目录（Android）**
+- 普通生图模型 → `内部存储/Documents/AIOS/models/`
+- DreamLite 的 6 个文件 → `内部存储/Documents/AIOS/dreamlite/`
+- 文件名必须与「本地文件名」完全一致（部分源站文件是子目录/别名，需要改名）；下载后核对字节数，不一致说明没下完
+- 源站：国际源 `huggingface.co`（国内直连不通，需全局模式梯子；也可把域名换成镜像 `hf-mirror.com`）；国内源 `modelscope.cn`（推荐，可直连）
+
+### 1) DreamLite Mobile（主线推荐，全设备，约 6.4 GiB）
+
+- 源仓：[HF](https://huggingface.co/QDD110/DreamLite-mobile-ONNX) · [魔搭](https://modelscope.cn/models/zensignGG/DreamLite-mobile-ONNX)
+- 6 个文件（放 `dreamlite/`，两源同名）：
+  - `unet_masked.onnx`（1,561,735,173 B）
+  - `vae_decoder.onnx`（4,912,510 B）
+  - `vae_encoder.onnx`（4,910,603 B）
+  - `te_q8.gguf`（1,834,427,328 B）
+  - `te_fp16.onnx`（5,069,907 B）
+  - `te_fp16.onnx.data`（3,441,164,288 B）
+- 直链：HF `https://huggingface.co/QDD110/DreamLite-mobile-ONNX/resolve/main/<文件名>`；魔搭 `https://modelscope.cn/models/zensignGG/DreamLite-mobile-ONNX/resolve/master/<文件名>`
+
+### 2) SD 3.5 Medium（全设备，约 3.7 GiB，5 个文件）
+
+| 本地文件名 | 源站路径/名字 | 大小 | 国际源（HF） | 国内源（魔搭） |
+|---|---|---|---|---|
+| `sd35_medium_q4_k_m.gguf` | `sd3.5_medium-Q4_K_M.gguf` | 1,787,064,768 B | [下载](https://huggingface.co/city96/stable-diffusion-3.5-medium-gguf/resolve/main/sd3.5_medium-Q4_K_M.gguf) | [下载](https://modelscope.cn/models/city96/stable-diffusion-3.5-medium-gguf/resolve/master/sd3.5_medium-Q4_K_M.gguf) |
+| `sd35_clip_l.safetensors` | `text_encoders/clip_l.safetensors`（需改名） | 246,144,152 B | [下载](https://huggingface.co/Comfy-Org/stable-diffusion-3.5-fp8/resolve/main/text_encoders/clip_l.safetensors) | [下载](https://modelscope.cn/models/AI-ModelScope/stable-diffusion-3.5-fp8/resolve/master/text_encoders/clip_l.safetensors) |
+| `sd35_clip_g.safetensors` | `text_encoders/clip_g.safetensors`（需改名） | 1,389,382,176 B | [下载](https://huggingface.co/Comfy-Org/stable-diffusion-3.5-fp8/resolve/main/text_encoders/clip_g.safetensors) | [下载](https://modelscope.cn/models/AI-ModelScope/stable-diffusion-3.5-fp8/resolve/master/text_encoders/clip_g.safetensors) |
+| `sd35_vae.safetensors` | `vae/diffusion_pytorch_model.safetensors`（需改名） | 167,666,902 B | [下载](https://huggingface.co/stabilityai/stable-diffusion-3.5-medium/resolve/main/vae/diffusion_pytorch_model.safetensors)（官方仓库需登录同意许可，建议国内源） | [下载](https://modelscope.cn/models/AI-ModelScope/stable-diffusion-3.5-medium/resolve/master/vae/diffusion_pytorch_model.safetensors) |
+| `lora_humanpose.safetensors` | 可选 LoRA（生图页开关默认关，建议一起下） | 83,138,888 B | [下载](https://huggingface.co/QDD110/SD35-HumanPose-LoRA/resolve/main/lora_humanpose.safetensors) | [下载](https://modelscope.cn/models/zensignGG/SD35-HumanPose-LoRA/resolve/master/lora_humanpose.safetensors) |
+
+### 3) Z-Image-Turbo（仅高端 Qualcomm Adreno，约 6.9 GiB，3 个文件）
+
+| 本地文件名 | 源站路径/名字 | 大小 | 国际源（HF） | 国内源（魔搭） |
+|---|---|---|---|---|
+| `z_image_turbo_q4_k.gguf` | `z_image_turbo-Q4_K.gguf` | 3,864,250,304 B | [下载](https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf) | [下载](https://modelscope.cn/models/leejet/Z-Image-Turbo-GGUF/resolve/master/z_image_turbo-Q4_K.gguf) |
+| `zimage_llm.gguf` | `Qwen3-4B-Q4_K_M.gguf`（需改名；仅魔搭有） | 2,497,281,312 B | — | [下载](https://modelscope.cn/models/unsloth/Qwen3-4B-GGUF/resolve/master/Qwen3-4B-Q4_K_M.gguf) |
+| `ae.safetensors` | `split_files/vae/ae.safetensors` | 335,304,388 B | [下载](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors) | [下载](https://modelscope.cn/models/Comfy-Org/z_image_turbo/resolve/master/split_files/vae/ae.safetensors) |
+
+### 4) FLUX.2 Klein 4B（实验性，约 2.9 GiB，3 个文件；TE 与 Z-Image 共用）
+
+| 本地文件名 | 源站路径/名字 | 大小 | 国际源（HF） | 国内源（魔搭） |
+|---|---|---|---|---|
+| `flux-2-klein-4b-Q4_K_M.gguf` | 同名 | 2,604,311,104 B | [下载](https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf) | [下载](https://modelscope.cn/models/unsloth/FLUX.2-klein-4B-GGUF/resolve/master/flux-2-klein-4b-Q4_K_M.gguf) |
+| `zimage_llm.gguf` | `Qwen3-4B-Q4_K_M.gguf`（需改名；仅魔搭有，与 Z-Image 共用） | 2,497,281,312 B | — | [下载](https://modelscope.cn/models/unsloth/Qwen3-4B-GGUF/resolve/master/Qwen3-4B-Q4_K_M.gguf) |
+| `flux2_vae.safetensors` | `split_files/vae/flux2-vae.safetensors` | 336,211,292 B | [下载](https://huggingface.co/Comfy-Org/vae-text-encorder-for-flux-klein-4b/resolve/main/split_files/vae/flux2-vae.safetensors) | [下载](https://modelscope.cn/models/Comfy-Org/vae-text-encorder-for-flux-klein-4b/resolve/master/split_files/vae/flux2-vae.safetensors) |
+
+> FLUX.2 Klein 的 GPU 路径存在已知纹理问题（计划上游修）；CPU 可出正确图但很慢。普通用户不建议作为首个模型。
+
+### 5) Krea2 Turbo（实验性，不推荐普通用户，约 9.9 GiB，3 个文件）
+
+| 本地文件名 | 源站路径/名字 | 大小 | 国际源（HF） | 国内源（魔搭） |
+|---|---|---|---|---|
+| `Krea-2-Turbo-Q4_K_M.gguf` | `TURBO/Krea-2-Turbo-Q4_K_M.gguf` | 7,216,993,376 B | [下载](https://huggingface.co/realrebelai/KREA-2_GGUFs/resolve/main/TURBO/Krea-2-Turbo-Q4_K_M.gguf) | [下载](https://modelscope.cn/models/realrebelai/KREA-2_GGUFs/resolve/master/TURBO/Krea-2-Turbo-Q4_K_M.gguf)（未逐字节校验） |
+| `Qwen3VL-4B-Instruct-Q4_K_M.gguf` | 同名 | 2,497,281,664 B | [下载](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf) | [下载](https://modelscope.cn/models/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/master/Qwen3VL-4B-Instruct-Q4_K_M.gguf) |
+| `wan_2.1_vae.safetensors` | `split_files/vae/wan_2.1_vae.safetensors` | 253,815,318 B | [下载](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors) | [下载](https://modelscope.cn/models/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/master/split_files/vae/wan_2.1_vae.safetensors) |
+
+> Krea2 在 16GB 级设备上实测会因内存不足被系统杀掉，属模型体积 + 引擎约束，非下载问题。
+
+### 6) Wan 2.1 T2V 1.3B（实验性 / 暂不可用，仅国际源，约 4.0 GiB，3 个文件）
+
+| 本地文件名 | 源站路径/名字 | 大小 | 国际源（HF） |
+|---|---|---|---|
+| `Wan2.1-T2V-1.3B-Q4_K_M.gguf` | 同名 | 982,716,640 B | [下载](https://huggingface.co/samuelchristlie/Wan2.1-T2V-1.3B-GGUF/resolve/main/Wan2.1-T2V-1.3B-Q4_K_M.gguf) |
+| `umt5-xxl-encoder-Q3_K_M.gguf` | 同名 | 3,055,097,696 B | [下载](https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q3_K_M.gguf) |
+| `wan_2.1_vae.safetensors` | `split_files/vae/wan_2.1_vae.safetensors` | 253,815,318 B | [下载](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors) |
+
+### 下载中断排查 / Troubleshooting
+
+- **`stream was reset: CANCEL`**：这是 Android 下载层 OkHttp 报出的 HTTP/2 流被重置（来源通常是 CDN/中间代理），不是您的 Wi-Fi 坏了。v2.0.2 起 App 会自动重试（最多 6 次）并从断点续传；重试仍失败时点「重试」会继续从断点下载，不会从头再来。
+- **半截文件不再算「已下载」**：模型页按「文件存在且字节数与清单严格一致」判定完成；未下完的套件不会再显示已下载。
+- **HF 官方 `stabilityai/stable-diffusion-3.5-medium` 是 gated 仓库**：需登录并同意许可（配 HF Token），SD3.5 的 VAE 建议直接用上表国内源链接。
+- **大文件建议用支持断点续传的工具**：ADM（Android）、IDM / Motrix / aria2（电脑）。aria2 示例：
+
+  ```bash
+  aria2c -c -x16 -s16 -k1M -o unet_masked.onnx \
+    "https://modelscope.cn/models/zensignGG/DreamLite-mobile-ONNX/resolve/master/unet_masked.onnx"
+  ```
+
+- 本次整理的直链与字节数于 2026-12-02 实测（ModelScope 全部 200；HF 镜像 302/307，SD3.5 官方 VAE 除外）；如源站更新导致大小不符，以源站为准并在 Issue 反馈。
+
 ## 🤝 贡献 / Contributing
 
 欢迎任何形式的贡献：提交 [Issue](https://github.com/Hmission/pocketpal-ai-fork/issues)、发起 [Pull Request](https://github.com/Hmission/pocketpal-ai-fork/pulls)、翻译文案或分享使用经验。
