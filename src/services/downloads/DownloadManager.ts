@@ -51,6 +51,8 @@ export class DownloadManager {
   private callbacks: DownloadEventCallbacks = {};
   private eventEmitter: NativeEventEmitter | null = null;
   private cancelledModelIds = new Set<string>();
+  // 失败任务的 URL（重试时据域名恢复用户所选下载源；回调签名保持不变）
+  private lastFailedDownloadUrls = new Map<string, string>();
 
   constructor() {
     console.log(`${TAG}: Initializing DownloadManager`);
@@ -180,6 +182,12 @@ export class DownloadManager {
             job.state.error = new Error(event.error);
             job.state.isDownloading = false;
           });
+          if (job.model.downloadUrl) {
+            this.lastFailedDownloadUrls.set(
+              job.model.id,
+              job.model.downloadUrl,
+            );
+          }
           // Ensure callback is called before removing the job
           this.callbacks.onError?.(job.model.id, new Error(event.error));
           runInAction(() => {
@@ -238,6 +246,11 @@ export class DownloadManager {
     return Array.from(this.downloadJobs.values()).filter(
       j => j.state.isDownloading,
     );
+  }
+
+  /** 最近一次失败的下载 URL（生图套件重试时恢复用户所选源） */
+  getLastFailedDownloadUrl(modelId: string): string | undefined {
+    return this.lastFailedDownloadUrls.get(modelId);
   }
 
   getDownloadProgress(modelId: string): number {
@@ -426,6 +439,7 @@ export class DownloadManager {
         runInAction(() => {
           this.downloadJobs.delete(model.id);
         });
+        this.lastFailedDownloadUrls.delete(model.id);
         // Cancel may race with a download that already completed; clear any
         // stale marker so it can't suppress a later genuine failure.
         this.cancelledModelIds.delete(model.id);
@@ -447,6 +461,9 @@ export class DownloadManager {
       }
 
       console.error(`${TAG}: Download failed for ID: ${model.id}:`, error);
+      if (model.downloadUrl) {
+        this.lastFailedDownloadUrls.set(model.id, model.downloadUrl);
+      }
       runInAction(() => {
         const job = this.downloadJobs.get(model.id);
         if (job) {
@@ -493,6 +510,7 @@ export class DownloadManager {
         networkType: 'ANY',
         priority: 1,
         progressInterval: 1000,
+        ...(model.size > 0 ? {expectedBytes: model.size} : {}),
         ...(authToken ? {authToken} : {}),
       };
       const response: DownloadResponse =
@@ -522,6 +540,9 @@ export class DownloadManager {
         }
         this.downloadJobs.delete(model.id);
       });
+      if (model.downloadUrl) {
+        this.lastFailedDownloadUrls.set(model.id, model.downloadUrl);
+      }
       this.callbacks.onError?.(
         model.id,
         error instanceof Error ? error : new Error(String(error)),
@@ -614,6 +635,7 @@ export class DownloadManager {
     }
     this.downloadJobs.clear();
     this.cancelledModelIds.clear();
+    this.lastFailedDownloadUrls.clear();
     console.log(`${TAG}: Download jobs cleared`);
   }
 

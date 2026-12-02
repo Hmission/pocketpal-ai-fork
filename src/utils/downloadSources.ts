@@ -117,6 +117,27 @@ export function resolveFileSource(
   return null;
 }
 
+/** 从下载 URL 的域名推导源（失败任务重试时恢复用户所选源；未知域名返回 undefined） */
+export function sourceFromDownloadUrl(
+  url: string | undefined,
+): DownloadSource | undefined {
+  if (!url) {
+    return undefined;
+  }
+  try {
+    const host = new URL(url).host;
+    if (host === 'huggingface.co') {
+      return 'hf';
+    }
+    if (host === 'modelscope.cn') {
+      return 'modelscope';
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 /** 文件在某源下的完整下载 URL（无 repo 返回 undefined） */
 export function resolveFileDownloadUrl(
   file: CatalogFileSourceInfo,

@@ -61,6 +61,18 @@ export interface ErrorState {
 }
 
 /**
+ * 网络类失败文案识别（Android 原生下载层的 OkHttp/传输异常会原样跨桥）。
+ * 只用于归类展示：原始 message 保留在 ErrorState 供日志/回放，UI 侧替换为
+ * 本地化文案（下载断流修复 2026-12-02）。
+ */
+const NETWORK_FAILURE_PATTERN =
+  /stream was reset|connection reset|unexpected end of stream|broken pipe|socket timeout|timed out|timeout|failed to connect|network is unreachable|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i;
+
+export function isNetworkFailureMessage(message: string): boolean {
+  return NETWORK_FAILURE_PATTERN.test(message);
+}
+
+/**
  * Helper function to create a standardized error state from any error
  */
 export function createErrorState(
@@ -157,6 +169,9 @@ export function createErrorState(
           // Other status codes (400, 404, etc.) - preserve the original message
           message = error.message;
         }
+      } else if (isNetworkFailureMessage(error.message)) {
+        code = 'network';
+        message = error.message;
       } else if (
         error.message.includes('storage') ||
         error.message.includes('space')

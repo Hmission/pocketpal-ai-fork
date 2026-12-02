@@ -103,6 +103,33 @@ describe('DownloadErrorDialog', () => {
     expect(mockTryAgain).toHaveBeenCalled();
   });
 
+  it('renders a localized interruption message for network failures', () => {
+    const error: ErrorState = createErrorState(
+      new Error('stream was reset: CANCEL'),
+      'download',
+      'huggingface',
+      {
+        modelId: 'test-model',
+      },
+    );
+
+    const {getByText} = render(
+      <DownloadErrorDialog
+        visible={true}
+        onDismiss={mockDismiss}
+        error={error}
+        model={mockModel}
+        onTryAgain={mockTryAgain}
+      />,
+    );
+
+    expect(
+      getByText(
+        l10n.en.components.downloadErrorDialog.downloadInterruptedMessage,
+      ),
+    ).toBeTruthy();
+  });
+
   it('renders forbidden error correctly', () => {
     const error: ErrorState = createErrorState(
       new Error('Client error: 403'),

@@ -274,8 +274,10 @@ class ModelStore {
           });
         }
 
+        const downloadUrl = downloadManager.getLastFailedDownloadUrl(modelId);
         const errorState = createErrorState(error, 'download', 'huggingface', {
           modelId,
+          ...(downloadUrl ? {downloadUrl} : {}),
         });
 
         runInAction(() => {

@@ -81,6 +81,14 @@ class DownloadModule(reactContext: ReactApplicationContext) : NativeDownloadModu
                     ?: DownloadWorker.DEFAULT_PROGRESS_INTERVAL
                 Log.d(TAG, "Progress interval: $progressInterval ms")
 
+                // 期望字节数（catalog 清单透传；0 = 未知，Worker 跳过完成态硬校验）
+                val expectedBytes = if (config.hasKey("expectedBytes")) {
+                    config.getDouble("expectedBytes").toLong()
+                } else {
+                    0L
+                }
+                Log.d(TAG, "Expected bytes: $expectedBytes")
+
                 val priority = if (config.hasKey("priority")) {
                     config.getInt("priority")
                 } else {
@@ -98,7 +106,8 @@ class DownloadModule(reactContext: ReactApplicationContext) : NativeDownloadModu
                     priority = priority,
                     networkType = networkType,
                     createdAt = System.currentTimeMillis(),
-                    authToken = authToken
+                    authToken = authToken,
+                    expectedBytes = expectedBytes
                 )
 
                 withContext(Dispatchers.IO) {

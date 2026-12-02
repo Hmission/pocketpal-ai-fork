@@ -7,6 +7,8 @@ export interface DownloadConfig {
   networkType?: 'WIFI' | 'ANY';
   progressInterval?: number;
   priority?: number;
+  /** 期望字节数（catalog 清单透传；0/缺省 = 未知，原生跳过完成态硬校验） */
+  expectedBytes?: number;
 }
 
 export interface DownloadResponse {

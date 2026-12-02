@@ -7,6 +7,7 @@ import {
   resolveDownloadUrl,
   resolveFileDownloadUrl,
   resolveFileSource,
+  sourceFromDownloadUrl,
 } from '../downloadSources';
 
 describe('downloadSources — 双源 URL 构造', () => {
@@ -121,6 +122,19 @@ describe('downloadSources — 双源 URL 构造', () => {
     expect(
       resolveFileSource(plain, {sources: []}, 'hf' as DownloadSource),
     ).toBeNull();
+  });
+
+  it('sourceFromDownloadUrl：从失败任务 URL 域名推导源', () => {
+    expect(
+      sourceFromDownloadUrl('https://huggingface.co/a/b/resolve/main/m.gguf'),
+    ).toBe('hf');
+    expect(
+      sourceFromDownloadUrl(
+        'https://modelscope.cn/models/a/b/resolve/master/m.gguf',
+      ),
+    ).toBe('modelscope');
+    expect(sourceFromDownloadUrl('https://example.com/a/b')).toBeUndefined();
+    expect(sourceFromDownloadUrl(undefined)).toBeUndefined();
   });
 
   it('resolveFileDownloadUrl：远程路径 + per-file repo 组合', () => {

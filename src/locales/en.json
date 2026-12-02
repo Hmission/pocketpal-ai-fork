@@ -810,6 +810,7 @@
     "downloadErrorDialog": {
       "downloadFailedTitle": "Download Failed",
       "downloadFailedMessage": "Failed to download model: {{message}}",
+      "downloadInterruptedMessage": "The network connection was interrupted. The download has been paused; tap Try Again to resume from where it stopped.",
       "unauthorizedTitle": "Authentication Failed",
       "unauthorizedMessage": "Your Hugging Face token appears to be invalid or expired. Please update your token in the settings.",
       "forbiddenTitle": "Access Denied",

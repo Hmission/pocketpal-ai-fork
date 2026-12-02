@@ -28,6 +28,7 @@ import {
   resolveFileSource,
 } from '../../utils/downloadSources';
 import {AIOS_ROOT, AIOS_MODELS_DIR} from '../../utils/paths';
+import {getLocalFileInfo} from '../../utils/modelFiles';
 import {
   HuggingFaceModel,
   Model,
@@ -192,27 +193,26 @@ export function applyCatalogScanMethods(store: ModelStore): void {
   // 刷新生图条目下载状态（ModelsScreen 挂载/下载完成/下拉刷新时调用）
   // 2026-08-22 Box 清单项 4 收口1：完成态诚实——main 或任一 companion 缺失
   // 都不得显示「已下载」（原只看 main，缺 companions 的套件被误报完整）。
-  // 复用 catalog 文件清单（file + extras）逐文件探测，零新逻辑。
+  // 2026-12-02 断流修复：判定从「存在」升级为「存在且字节数一致」——半截
+  // 文件不得显示已下载（完成判定与下载预扫描共用 modelFiles 单一 helper）。
   store.refreshCatalogImageGenStatus = async () => {
     const next: {entry: CatalogModel; isDownloaded: boolean}[] = [];
     for (const entry of CATALOG_IMAGEGEN) {
       const allFiles = [entry.file, ...(entry.extras ?? [])];
-      let allExist = true;
+      let allComplete = true;
       for (const file of allFiles) {
         const dir =
           file.dir === 'dreamlite' ? `${AIOS_ROOT}/dreamlite` : AIOS_MODELS_DIR;
-        let exists = false;
-        try {
-          exists = await RNFS.exists(`${dir}/${file.name}`);
-        } catch {
-          exists = false;
-        }
-        if (!exists) {
-          allExist = false;
+        const info = await getLocalFileInfo(
+          `${dir}/${file.name}`,
+          file.sizeBytes,
+        );
+        if (info.state !== 'complete') {
+          allComplete = false;
           break;
         }
       }
-      next.push({entry, isDownloaded: allExist});
+      next.push({entry, isDownloaded: allComplete});
     }
     runInAction(() => {
       store.catalogImageGenEntries = next;
@@ -247,33 +247,48 @@ export function applyCatalogScanMethods(store: ModelStore): void {
       throw new Error('Storage permission not granted for catalog download');
     }
     const files = [entry.file, ...(entry.extras ?? [])];
-    // 单次预扫描驱动「存储守卫 + 去重」（2026-08-22 Box 清单项 4 收口2 + 项 5）：
+    // 单次预扫描驱动「存储守卫 + 去重 + 续传/脏文件处置」（2026-08-22 Box 清单项 4
+    // 收口2 + 项 5；2026-12-02 断流修复升级完成判定）：
     // 生图下载链此前只查权限、不查存储——klein ~7GB 级套件入库前必须先挂存储闸门。
-    // 增量判定 = 未存在文件总和（共享文件 TE zimage_llm.gguf 被 Z-Image/klein 共用，
-    // 已存在则不占新空间，避免"已装 Z-Image 再装 klein"被总量误杀）。单一路径，不双扫。
+    // 增量判定 = 未完成文件的剩余字节总和（共享文件 TE zimage_llm.gguf 被
+    // Z-Image/klein 共用，已完成则不占新空间，避免"已装 Z-Image 再装 klein"被
+    // 总量误杀）。完成 = 存在且字节数一致（与 refreshCatalogImageGenStatus 同一
+    // helper）：半截文件保留给原生 Range 续传；超大文件先删，否则 Range 偏移必错。
     const pending = await (async () => {
       const list: {
         file: CatalogFile;
         destinationPath: string;
-        exists: boolean;
+        state: 'complete' | 'partial' | 'oversized' | 'missing';
+        existingBytes: number;
       }[] = [];
       for (const file of files) {
         const destDir =
           file.dir === 'dreamlite' ? `${AIOS_ROOT}/dreamlite` : AIOS_MODELS_DIR;
         const destinationPath = `${destDir}/${file.name}`;
-        let exists = false;
-        try {
-          exists = await RNFS.exists(destinationPath);
-        } catch {
-          exists = false;
+        const info = await getLocalFileInfo(destinationPath, file.sizeBytes);
+        if (info.state === 'oversized') {
+          try {
+            await RNFS.unlink(destinationPath);
+            console.log(`[ModelStore] 删除超大脏文件后重下: ${file.name}`);
+          } catch (error) {
+            console.warn(
+              `[ModelStore] 删除超大脏文件失败: ${destinationPath}`,
+              error,
+            );
+          }
         }
-        list.push({file, destinationPath, exists});
+        list.push({
+          file,
+          destinationPath,
+          state: info.state,
+          existingBytes: info.state === 'partial' ? info.size : 0,
+        });
       }
       return list;
     })();
     const pendingBytes = pending
-      .filter(f => !f.exists)
-      .reduce((sum, f) => sum + f.file.sizeBytes, 0);
+      .filter(f => f.state !== 'complete')
+      .reduce((sum, f) => sum + (f.file.sizeBytes - f.existingBytes), 0);
     if (pendingBytes > 0) {
       const freeBytes = await DeviceInfo.getFreeDiskStorage('important');
       if (pendingBytes > freeBytes) {
@@ -284,11 +299,11 @@ export function applyCatalogScanMethods(store: ModelStore): void {
         );
       }
     }
-    for (const {file, destinationPath, exists} of pending) {
-      if (exists) {
-        // 去重：共享文件已存在则跳过重下，显式日志不静默（不做哈希校验——
+    for (const {file, destinationPath, state} of pending) {
+      if (state === 'complete') {
+        // 去重：共享文件已完整则跳过重下，显式日志不静默（不做哈希校验——
         // 哈希为不存在的损坏场景兜底，锋利：不预支成本）
-        console.log(`[ModelStore] 复用已存在共享文件，跳过下载: ${file.name}`);
+        console.log(`[ModelStore] 复核完整，跳过下载: ${file.name}`);
         continue;
       }
       const resolved = resolveFileSource(file, entry, source);

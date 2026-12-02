@@ -112,6 +112,12 @@ export const DownloadErrorDialog: React.FC<DownloadErrorDialogProps> = ({
       return alerts.unauthorizedMessage;
     }
 
+    // 断流/超时等传输层失败：给本地化提示；原始 OkHttp 文案只进日志，
+    // 不再直接甩给用户（2026-12-02 断流修复）。
+    if (error?.code === 'network') {
+      return alerts.downloadInterruptedMessage;
+    }
+
     switch (errorType) {
       case 'unauthorized':
         return alerts.unauthorizedMessage;
@@ -240,13 +246,15 @@ export const DownloadErrorDialog: React.FC<DownloadErrorDialogProps> = ({
           </Text>
         )}
 
-        {errorType === 'other' && error?.message && (
-          <View style={styles.errorDetails}>
-            <Text style={styles.errorText} testID="error-message-text">
-              {error.message}
-            </Text>
-          </View>
-        )}
+        {errorType === 'other' &&
+          error?.code !== 'network' &&
+          error?.message && (
+            <View style={styles.errorDetails}>
+              <Text style={styles.errorText} testID="error-message-text">
+                {error.message}
+              </Text>
+            </View>
+          )}
       </View>
     </OverlayCard>
   );

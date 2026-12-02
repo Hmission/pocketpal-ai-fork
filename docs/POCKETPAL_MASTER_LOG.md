@@ -4254,3 +4254,27 @@ fetchModels(GET ${url}/v1/models, connection.ts:90) → pickModelListRows(data)
 - **门禁**：TDD 红→绿（两条新增用例先红后绿）；`yarn l10n:validate` 通过；tsc 0 错；全量 jest **353 套 / 4954 例 / 318 快照全绿**（`JEST_RC=0`）。
 - **边界**：纯展示层，不动加载/选择/推理与数据；既有隐私提示用词为「远程」，本次按大王指定用「联网」，两处文案后续若要统一另行裁定。
 - **真机**：APK 已重建（`BUILD SUCCESSFUL in 4m17s`，21:12 产物）；K90 再次掉线（当时仅小米 13 Ultra / REDMI K Pad 在线），**覆盖安装与真机核验待重连补做**——本条状态以此为准，未在真机确认前不得称已验收。
+
+### 186 生图模型下载断流修复：有界重试 + 断点续传 + 完成态硬校验（2026-12-02，GitHub 用户反馈）
+
+**报障**：用户反馈生图模型无论国际源/国内源、无论是否挂梯子，均「下载一部分就断」，错误 `Download Failed / stream was reset: CANCEL`；请求源站直链。
+
+**定位（代码 + 线上双口径）**
+- `stream was reset: CANCEL` = Android 原生下载层 OkHttp 的 HTTP/2 RST_STREAM(CANCEL)；来源是 CDN/中间代理，非 Wi-Fi/存储。
+- 旧 Worker 任何 IOException 直接 `Result.failure()`，无自动重试；`Try Again`（`retryDownload`）只在 `store.models` 找 id，生图套件 stub id（`entryId/fileName`）不在其中 → **空操作**；`downloadCatalogEntry` / `refreshCatalogImageGenStatus` 只查「文件存在」，半截文件被跳过或误报已下载；SD3.5 的 HF VAE 指向 stabilityai gated 仓（镜像实测 403），国内源正常。
+- 直链逐条实测（2026-12-02）：ModelScope 全 200；hf-mirror 302/307（SD3.5 官方 VAE 403 除外）；抽验远端字节数与 catalog 清单完全一致。
+
+**修复**
+- **原生**：新增 `DownloadPolicy.kt`（纯策略：有界重试 6 次、200/206/416 起传决策、完成字节断言，JVM 单测锁定）；`DownloadWorker.kt` 对 IOException/5xx/416/字节不符走 `Result.retry()`，保留半截文件走 Range 续传，重试期状态保持 RUNNING；416/超大脏文件先删再续；取消不覆盖 CANCELLED；OkHttp 超时 30/60/30s、`Accept-Encoding: identity`、续传带 `If-Range`（ETag/Last-Modified 持久化）；完成前断言 `bytesWritten == expectedBytes`；续传对齐校验（206 的 `Content-Range` 起点必须等于本地字节数、总长必须等于清单；200 的 `Content-Length` 与清单不符直接失败——源已变更，重试无意义）；记录 protocol/host/异常类型；`force_http1` 为默认关闭的 A/B 开关（未启用）；WorkManager `setForeground`（dataSync 通知；manifest 合并 `SystemForegroundService` 类型 + `POST_NOTIFICATIONS` 声明）。
+- **存储**：Room v3（`expectedBytes` / `etag`）；`DownloadConfig.expectedBytes` 由 JS 从模型清单透传。
+- **JS**：`modelFiles.getLocalFileInfo` 作为唯一完成判定（存在且字节一致），下载预扫描与套件状态刷新共用；半截续传、超大删除；`retryDownload` 识别生图 stub 并按失败 URL 域名恢复源（`sourceFromDownloadUrl`）重入 `downloadCatalogEntry`；`DownloadManager` 记录失败任务 URL；错误分类识别网络异常，弹窗改用本地化「网络中断，点击重试从断点继续」（raw 文案只进日志）。
+- **验证台**：`scripts/verify_download_resume.js`（Range+If-Range，前两次响应中途断流；参考客户端 3 次尝试完成，SHA-256 通过）。
+
+**门禁读数**：tsc 0 错；受影响 jest 50 套 1003 例 + ModelsScreen 8 套 89 例全绿；`l10n:validate` 通过；五闸全 0；Gradle `:app:testProdDebugUnitTest` + `:app:processProdDebugMainManifest` 成功；TDD 红→绿（JVM 策略 6 例、JS 新增 6 例）。
+
+**诚实边界**
+- **真机断连续传未验**：App 无「任意 URL 下载」入口，端侧 Worker 无法指向本地验证台（设备 66b1777f 在线但无触发面；本轮不为此加调试后门）。原生路径只到编译/单测口径。
+- Android 13+ 未授权 `POST_NOTIFICATIONS` 时下载通知可能不可见（前台服务本身仍生效）。
+- `force_http1` 未启用：待真机日志证明 h2 重置占比后再定，不拿未证实假设当默认。
+- SD3.5 的 HF VAE 仍为 gated：维持 token 引导/魔搭，未验证同哈希前不换源。
+- 未 push（待大王指令）。

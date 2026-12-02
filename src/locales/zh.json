@@ -786,6 +786,7 @@
     "downloadErrorDialog": {
       "downloadFailedTitle": "下载失败",
       "downloadFailedMessage": "模型下载失败: {{message}}",
+      "downloadInterruptedMessage": "网络中断，下载未能完成；点击「重试」会从断点继续。",
       "unauthorizedTitle": "认证失败",
       "unauthorizedMessage": "您的 Hugging Face 令牌似乎无效或已过期，请在设置中更新您的令牌。",
       "forbiddenTitle": "访问被拒绝",

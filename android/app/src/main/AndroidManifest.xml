@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Allow app to check if any other app can handle URLs -->
     <queries>
@@ -18,6 +19,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- 夜间长任务电池/Doze 豁免引导（§7.1 策略 3）：发起系统弹窗请用户忽略电池优化 -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 下载前台通知（Android 13+ 需运行时授权；未授权时服务仍运行，仅通知不可见） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Needed only for devices running Android 9 (API 28) or lower -->
     <!-- Currently used for storing chat sessions (/Download) -->
@@ -92,6 +95,13 @@ android:requestLegacyExternalStorage="true"
             android:name=".NightTaskService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- WorkManager 前台下载（DownloadWorker.setForeground）：
+             Android 14+ 必须为 SystemForegroundService 声明 dataSync 类型 -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
 
         <!-- Optional native library for OpenCL (GPU acceleration) -->
         <uses-native-library

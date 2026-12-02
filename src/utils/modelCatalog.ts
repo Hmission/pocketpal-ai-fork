@@ -473,6 +473,23 @@ export function catalogEntryByFilename(
   return CATALOG_MODELS.find(m => m.file.name === filename);
 }
 
+/**
+ * 按生图套件下载 stub id（`条目id/本地文件名`）反查条目与文件。
+ * 下载器按 stub id 跟踪任务；失败重试需要它把「Try Again」路由回套件下载。
+ */
+export function catalogImageGenEntryByStubId(
+  stubId: string,
+): {entry: CatalogModel; file: CatalogFile} | undefined {
+  for (const entry of CATALOG_IMAGEGEN) {
+    for (const file of [entry.file, ...(entry.extras ?? [])]) {
+      if (`${entry.id}/${file.name}` === stubId) {
+        return {entry, file};
+      }
+    }
+  }
+  return undefined;
+}
+
 /** 条目套件总字节数（含 extras，存储守卫用） */
 export function catalogEntryTotalBytes(entry: CatalogModel): number {
   const extras = entry.extras ?? [];

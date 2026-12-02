@@ -16,7 +16,11 @@ data class DownloadEntity(
     val networkType: NetworkType,
     val createdAt: Long,
     val error: String? = null,
-    val authToken: String? = null
+    val authToken: String? = null,
+    // 期望字节数（catalog 清单为唯一真源；0 = 未知，跳过完成校验）
+    val expectedBytes: Long = 0,
+    // 续传一致性：ETag/Last-Modified（If-Range）
+    val etag: String? = null
 )
 
 enum class DownloadStatus {

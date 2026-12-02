@@ -354,6 +354,26 @@ describe('DownloadManager', () => {
     expect(iosDownloadManager.isDownloading('model-1')).toBe(false);
   });
 
+  it('records the failed download URL so retries can recover the source', async () => {
+    (Platform as any).OS = 'ios';
+
+    const iosDownloadManager = new DownloadManager();
+    iosDownloadManager.setCallbacks({onError: jest.fn()});
+
+    (RNFS.downloadFile as jest.Mock).mockReturnValue({
+      jobId: 790,
+      promise: Promise.resolve({statusCode: 404}),
+    });
+
+    await expect(
+      iosDownloadManager.startDownload(basicModel, '/path/to/model.bin'),
+    ).rejects.toThrow('Download failed with status: 404');
+
+    expect(iosDownloadManager.getLastFailedDownloadUrl('model-1')).toBe(
+      basicModel.downloadUrl,
+    );
+  });
+
   it('does not surface an error when an iOS download is cancelled', async () => {
     (Platform as any).OS = 'ios';
 

@@ -244,6 +244,39 @@ describe('errors.ts', () => {
     });
   });
 
+  describe('network failure classification', () => {
+    it('classifies OkHttp stream resets as network errors', () => {
+      const errorState = createErrorState(
+        new Error('stream was reset: CANCEL'),
+        'download',
+        'huggingface',
+        {modelId: 'test-model'},
+      );
+
+      expect(errorState.code).toBe('network');
+      expect(errorState.message).toBe('stream was reset: CANCEL');
+    });
+
+    it('classifies timeouts, resets and truncated streams as network errors', () => {
+      for (const message of [
+        'timeout',
+        'Connection reset',
+        'unexpected end of stream',
+        'failed to connect to huggingface.co',
+      ]) {
+        expect(createErrorState(new Error(message), 'download').code).toBe(
+          'network',
+        );
+      }
+    });
+
+    it('leaves unrelated messages as unknown', () => {
+      expect(
+        createErrorState(new Error('weird failure'), 'download').code,
+      ).toBe('unknown');
+    });
+  });
+
   describe('createMultimodalWarning', () => {
     it('should create multimodal warning with default context', () => {
       const warning = createMultimodalWarning('Vision model not loaded');

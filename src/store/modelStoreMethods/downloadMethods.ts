@@ -30,12 +30,17 @@ import {ensureStorageAccess} from '../../utils/androidPermission';
 import {infoDialog} from '../../components/ui/InfoDialog';
 import {t} from '../../locales';
 import {fetchModelFilesDetails} from '../../api/hf';
-import {catalogEntryByFilename} from '../../utils/modelCatalog';
+import {
+  catalogEntryByFilename,
+  catalogImageGenEntryByStubId,
+} from '../../utils/modelCatalog';
 import {
   DownloadSource,
   fileRemotePath,
+  getAvailableSources,
   repoForSource,
   resolveDownloadUrl,
+  sourceFromDownloadUrl,
 } from '../../utils/downloadSources';
 
 /** ModelStore 实例类型（类未导出，从单例推导；type-only import 无运行时环） */
@@ -306,15 +311,39 @@ export function applyDownloadMethods(store: ModelStore): void {
   };
 
   store.retryDownload = () => {
-    const modelId = store.downloadError?.metadata?.modelId;
+    const errorState = store.downloadError;
+    const modelId = errorState?.metadata?.modelId;
     store.clearDownloadError();
+    if (!modelId) {
+      return;
+    }
 
-    if (modelId) {
-      // Find the model and retry download
-      const model = store.models.find(m => m.id === modelId);
-      if (model) {
-        store.checkSpaceAndDownload(model.id);
-      }
+    // 生图套件 stub（entryId/fileName）不在 store.models 里，旧逻辑会空转；
+    // 按失败任务的 URL 域名恢复用户所选源，重入套件下载（会跳过已完成文件、
+    // 从半截文件续传）。
+    const catalogHit = catalogImageGenEntryByStubId(modelId);
+    if (catalogHit) {
+      const source =
+        sourceFromDownloadUrl(errorState?.metadata?.downloadUrl) ??
+        getAvailableSources(catalogHit.entry)[0];
+      void store
+        .downloadCatalogEntry(catalogHit.entry.id, source)
+        .catch(err => {
+          runInAction(() => {
+            store.downloadError = createErrorState(
+              err,
+              'download',
+              'huggingface',
+              {modelId},
+            );
+          });
+        });
+      return;
+    }
+
+    const model = store.models.find(m => m.id === modelId);
+    if (model) {
+      store.checkSpaceAndDownload(model.id);
     }
   };
 }

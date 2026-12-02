@@ -11,6 +11,7 @@ import {
   catalogEntryById,
   catalogEntryByFilename,
   catalogEntryTotalBytes,
+  catalogImageGenEntryByStubId,
 } from '../modelCatalog';
 import {getAvailableSources, repoForSource} from '../downloadSources';
 import {BUILTIN_MANIFESTS} from '../imageGenManifest';
@@ -40,6 +41,15 @@ describe('modelCatalog — MODEL_MATRIX 门禁', () => {
     expect(ids.some(id => id.includes('z-image'))).toBe(true);
     expect(ids.some(id => id.includes('flux'))).toBe(true);
     expect(ids.some(id => id.includes('krea2'))).toBe(true);
+  });
+
+  it('catalogImageGenEntryByStubId：按 entryId/fileName 反查生图套件文件', () => {
+    const hit = catalogImageGenEntryByStubId(
+      'sd35-medium-q4/sd35_medium_q4_k_m.gguf/sd35_clip_l.safetensors',
+    );
+    expect(hit?.entry.id).toBe('sd35-medium-q4/sd35_medium_q4_k_m.gguf');
+    expect(hit?.file.name).toBe('sd35_clip_l.safetensors');
+    expect(catalogImageGenEntryByStubId('unknown/file')).toBeUndefined();
   });
 
   it('Qwen 视觉伴侣 mmproj 精确文件名（MODEL_MATRIX §1 #2/#4）', () => {
