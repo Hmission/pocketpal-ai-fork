@@ -4272,6 +4272,16 @@ fetchModels(GET ${url}/v1/models, connection.ts:90) → pickModelListRows(data)
 
 **门禁读数**：tsc 0 错；受影响 jest 50 套 1003 例 + ModelsScreen 8 套 89 例全绿；`l10n:validate` 通过；五闸全 0；Gradle `:app:testProdDebugUnitTest` + `:app:processProdDebugMainManifest` 成功；TDD 红→绿（JVM 策略 6 例、JS 新增 6 例）。
 
+**评审跟进（同窗，评审专工 1fb39ab..5e6278e：无 Critical / 5 Important）**
+- 401/403 状态映射回归：`createErrorState` 状态码正则补 `HTTP` 前缀，原生失败文案 `HTTP 403` 重新走 token 引导；
+- 续传存储检查改按剩余字节（`DownloadManager` 先 stat 本地），避免近满盘时按全量误杀续传；
+- 已完整文件短路：`existing == expected` 直接 COMPLETED，不再发 `Range: bytes=total-`（避免 416 误删完整文件）；
+- 预升级半截文件无 ETag/Last-Modified 时不做未校验拼接，删净重下（实测 HF/魔搭两源均提供 ETag，魔搭另有 Last-Modified）；
+- `expectedBytes` 只对 catalog 清单逐字节验证过的文件启用（用户自加 HF 模型的 size 快照不再被完成态硬校验误杀）；
+- 取消优先：DB 条件写 `updateStatusUnlessCancelled`，CANCELLED 不被 RUNNING/FAILED 覆盖；FileNotFoundException/SecurityException 不再按网络重试；`force_http1` 开关接通 `DownloadConfig`；
+- 模型页 helper 对 expected<=0 不判 oversized；重试再次失败保留 `downloadUrl`；错误网络文案识别限定 download 上下文（裸 timeout 不误改聊天错误码）；
+- 测试：新增/更新 7 例（HTTP 401/403/503、timeout 上下文、catalog 大小查询、续传剩余空间、expectedBytes 范围、重试保留源、未知期望大小）+ JVM 文件系统错误分类；iOS 用例改可控 deferred 消除时序依赖；全量 jest 复跑见下。
+
 **诚实边界**
 - **真机断连续传未验**：App 无「任意 URL 下载」入口，端侧 Worker 无法指向本地验证台（设备 66b1777f 在线但无触发面；本轮不为此加调试后门）。原生路径只到编译/单测口径。
 - Android 13+ 未授权 `POST_NOTIFICATIONS` 时下载通知可能不可见（前台服务本身仍生效）。

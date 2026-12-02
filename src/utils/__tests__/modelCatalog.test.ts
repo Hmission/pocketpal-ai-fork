@@ -12,6 +12,7 @@ import {
   catalogEntryByFilename,
   catalogEntryTotalBytes,
   catalogImageGenEntryByStubId,
+  catalogFileSizeByName,
 } from '../modelCatalog';
 import {getAvailableSources, repoForSource} from '../downloadSources';
 import {BUILTIN_MANIFESTS} from '../imageGenManifest';
@@ -41,6 +42,13 @@ describe('modelCatalog — MODEL_MATRIX 门禁', () => {
     expect(ids.some(id => id.includes('z-image'))).toBe(true);
     expect(ids.some(id => id.includes('flux'))).toBe(true);
     expect(ids.some(id => id.includes('krea2'))).toBe(true);
+  });
+
+  it('catalogFileSizeByName：主文件与 extras 都能按名取精确字节数', () => {
+    expect(catalogFileSizeByName('sd35_medium_q4_k_m.gguf')).toBe(1787064768);
+    expect(catalogFileSizeByName('sd35_clip_l.safetensors')).toBe(246144152);
+    expect(catalogFileSizeByName('zimage_llm.gguf')).toBe(2497281312);
+    expect(catalogFileSizeByName('unknown-file.gguf')).toBeUndefined();
   });
 
   it('catalogImageGenEntryByStubId：按 entryId/fileName 反查生图套件文件', () => {

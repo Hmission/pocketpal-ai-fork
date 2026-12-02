@@ -11,6 +11,7 @@ import {
 
 import {Model} from '../../utils/types';
 import {formatBytes, hasEnoughSpace, hfUserAgent} from '../../utils';
+import {catalogFileSizeByName} from '../../utils/modelCatalog';
 import {uiStore} from '../../store';
 import NativeDownloadModule from '../../specs/NativeDownloadModule';
 import type {
@@ -156,6 +157,7 @@ export class DownloadManager {
           });
           // Ensure callback is called before removing the job
           this.callbacks.onComplete?.(job.model.id);
+          this.lastFailedDownloadUrls.delete(job.model.id);
           runInAction(() => {
             this.downloadJobs.delete(job.model.id);
           });
@@ -286,7 +288,17 @@ export class DownloadManager {
       throw new Error('Model has no download URL');
     }
 
-    const isEnoughSpace = await hasEnoughSpace(model);
+    // 续传只按剩余字节检查存储：本地已有部分不应被要求重复占位
+    let requiredBytes = model.size;
+    try {
+      const existing = await RNFS.stat(destinationPath);
+      requiredBytes = Math.max(model.size - Number(existing?.size ?? 0), 0);
+    } catch {
+      // 无本地文件 → 全量
+    }
+    const isEnoughSpace =
+      requiredBytes <= 0 ||
+      (await hasEnoughSpace({...model, size: requiredBytes}));
     if (!isEnoughSpace) {
       console.error(`${TAG}: Not enough storage space for model:`, {
         modelId: model.id,
@@ -505,12 +517,19 @@ export class DownloadManager {
       };
 
       // Start the download first to get the download ID
+      // 只对 catalog 清单逐字节验证过的文件启用完成态硬校验；用户自加 HF 模型的
+      // size 是添加时的元数据快照，源文件更新后会误杀（评审跟进 2026-12-02）。
+      const catalogSize = catalogFileSizeByName(model.filename);
+      const expectedBytes =
+        catalogSize !== undefined && catalogSize === model.size
+          ? model.size
+          : undefined;
       const config: DownloadConfig = {
         destination: destinationPath,
         networkType: 'ANY',
         priority: 1,
         progressInterval: 1000,
-        ...(model.size > 0 ? {expectedBytes: model.size} : {}),
+        ...(expectedBytes ? {expectedBytes} : {}),
         ...(authToken ? {authToken} : {}),
       };
       const response: DownloadResponse =

@@ -1,6 +1,7 @@
 // Track deleted files for stateful behavior in tests
 const deletedFiles = new Set();
-export const stat = jest.fn();
+// 默认与原生一致：文件不存在时 reject（此前返回 undefined 会让完成判定落到 partial）
+export const stat = jest.fn(() => Promise.reject(new Error('ENOENT')));
 export const mkdir = jest.fn();
 export const unlink = jest.fn().mockImplementation(path => {
   deletedFiles.add(path);

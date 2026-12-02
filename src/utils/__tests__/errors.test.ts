@@ -270,6 +270,27 @@ describe('errors.ts', () => {
       }
     });
 
+    it('classifies HTTP status prefixes from native download errors', () => {
+      expect(
+        createErrorState(new Error('HTTP 401'), 'download', 'huggingface').code,
+      ).toBe('authentication');
+      expect(
+        createErrorState(new Error('HTTP 403'), 'download', 'huggingface').code,
+      ).toBe('authorization');
+      expect(
+        createErrorState(new Error('HTTP 503'), 'download', 'huggingface').code,
+      ).toBe('server');
+    });
+
+    it('only treats bare timeout messages as network failures in download context', () => {
+      expect(createErrorState(new Error('timeout'), 'chat').code).toBe(
+        'unknown',
+      );
+      expect(createErrorState(new Error('timeout'), 'download').code).toBe(
+        'network',
+      );
+    });
+
     it('leaves unrelated messages as unknown', () => {
       expect(
         createErrorState(new Error('weird failure'), 'download').code,

@@ -323,8 +323,9 @@ export function applyDownloadMethods(store: ModelStore): void {
     // 从半截文件续传）。
     const catalogHit = catalogImageGenEntryByStubId(modelId);
     if (catalogHit) {
+      const downloadUrl = errorState?.metadata?.downloadUrl;
       const source =
-        sourceFromDownloadUrl(errorState?.metadata?.downloadUrl) ??
+        sourceFromDownloadUrl(downloadUrl) ??
         getAvailableSources(catalogHit.entry)[0];
       void store
         .downloadCatalogEntry(catalogHit.entry.id, source)
@@ -334,7 +335,7 @@ export function applyDownloadMethods(store: ModelStore): void {
               err,
               'download',
               'huggingface',
-              {modelId},
+              {modelId, ...(downloadUrl ? {downloadUrl} : {})},
             );
           });
         });

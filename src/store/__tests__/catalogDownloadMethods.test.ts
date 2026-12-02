@@ -125,6 +125,32 @@ describe('生图套件下载完成判定', () => {
     modelStore.downloadCatalogEntry = originalDownloadCatalogEntry;
   });
 
+  it('重试再次失败时保留失败任务的下载源，供下一次重试继续使用', async () => {
+    modelStore.models = [];
+    const originalDownloadCatalogEntry = modelStore.downloadCatalogEntry;
+    modelStore.downloadCatalogEntry = jest
+      .fn()
+      .mockRejectedValue(new Error('stream was reset: CANCEL'));
+    const downloadUrl =
+      'https://modelscope.cn/models/city96/stable-diffusion-3.5-medium-gguf/resolve/master/text_encoders/clip_l.safetensors';
+    modelStore.downloadError = {
+      code: 'network',
+      message: 'stream was reset: CANCEL',
+      context: 'download',
+      recoverable: true,
+      metadata: {
+        modelId: `${SD35.id}/sd35_clip_l.safetensors`,
+        downloadUrl,
+      },
+    };
+
+    modelStore.retryDownload();
+    await new Promise(resolve => setImmediate(resolve));
+
+    expect(modelStore.downloadError?.metadata?.downloadUrl).toBe(downloadUrl);
+    modelStore.downloadCatalogEntry = originalDownloadCatalogEntry;
+  });
+
   it('套件状态只在全部文件字节数一致时才算已下载', async () => {
     const sizes = new Map<string, number>();
     for (const file of [SD35.file, ...(SD35.extras ?? [])]) {

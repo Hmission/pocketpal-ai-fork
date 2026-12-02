@@ -89,6 +89,11 @@ class DownloadModule(reactContext: ReactApplicationContext) : NativeDownloadModu
                 }
                 Log.d(TAG, "Expected bytes: $expectedBytes")
 
+                // A/B 实验开关（默认 false；仅调试触发面使用，重试不持久化）
+                val forceHttp1 = config.hasKey("forceHttp1") &&
+                    config.getBoolean("forceHttp1")
+                Log.d(TAG, "Force HTTP/1.1: $forceHttp1")
+
                 val priority = if (config.hasKey("priority")) {
                     config.getInt("priority")
                 } else {
@@ -115,7 +120,11 @@ class DownloadModule(reactContext: ReactApplicationContext) : NativeDownloadModu
                     downloadDao.insertDownload(download)
                 }
 
-                val workRequest = DownloadWorker.createWorkRequest(downloadId, progressInterval)
+                val workRequest = DownloadWorker.createWorkRequest(
+                    downloadId,
+                    progressInterval,
+                    forceHttp1,
+                )
                 Log.d(TAG, "Created work request: ${workRequest.id}")
                 
                 createAndRegisterObserver(downloadId)

@@ -1,6 +1,6 @@
 import {stat} from '@dr.pogodin/react-native-fs';
 
-import {getLocalFileState} from '../modelFiles';
+import {getLocalFileInfo, getLocalFileState} from '../modelFiles';
 
 describe('getLocalFileState', () => {
   beforeEach(() => {
@@ -37,5 +37,14 @@ describe('getLocalFileState', () => {
     await expect(getLocalFileState('/models/a.gguf', 1024)).resolves.toBe(
       'missing',
     );
+  });
+
+  it('treats an existing file as complete when the expected size is unknown', async () => {
+    (stat as jest.Mock).mockResolvedValue({size: 123});
+
+    await expect(getLocalFileInfo('/models/a.gguf', 0)).resolves.toEqual({
+      state: 'complete',
+      size: 123,
+    });
   });
 });

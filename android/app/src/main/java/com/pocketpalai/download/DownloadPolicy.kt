@@ -48,12 +48,13 @@ internal object DownloadPolicy {
         else -> DownloadFailureKind.OTHER
     }
 
-    fun classifyException(error: Throwable): DownloadFailureKind =
-        if (error is IOException) {
-            DownloadFailureKind.NETWORK
-        } else {
-            DownloadFailureKind.OTHER
-        }
+    fun classifyException(error: Throwable): DownloadFailureKind = when (error) {
+        // 本地文件系统错误不是网络瞬断：重试 6 次只会拖 5 分钟
+        is java.io.FileNotFoundException -> DownloadFailureKind.OTHER
+        is SecurityException -> DownloadFailureKind.OTHER
+        is IOException -> DownloadFailureKind.NETWORK
+        else -> DownloadFailureKind.OTHER
+    }
 
     fun decideStart(
         existingBytes: Long,

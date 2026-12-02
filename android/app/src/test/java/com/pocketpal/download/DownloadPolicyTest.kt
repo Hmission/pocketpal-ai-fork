@@ -110,6 +110,22 @@ class DownloadPolicyTest {
     }
 
     @Test
+    fun `file system errors are not retryable network failures`() {
+        assertEquals(
+            DownloadFailureKind.NETWORK,
+            DownloadPolicy.classifyException(java.io.IOException("stream was reset: CANCEL")),
+        )
+        assertEquals(
+            DownloadFailureKind.OTHER,
+            DownloadPolicy.classifyException(java.io.FileNotFoundException("missing output")),
+        )
+        assertEquals(
+            DownloadFailureKind.OTHER,
+            DownloadPolicy.classifyException(SecurityException("no write access")),
+        )
+    }
+
+    @Test
     fun `content range parsing validates resume alignment`() {
         assertEquals(100L, DownloadPolicy.parseContentRangeStart("bytes 100-199/200"))
         assertEquals(0L, DownloadPolicy.parseContentRangeStart("bytes 0-0/4194304"))

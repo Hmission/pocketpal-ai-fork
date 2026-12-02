@@ -65,11 +65,22 @@ export interface ErrorState {
  * 只用于归类展示：原始 message 保留在 ErrorState 供日志/回放，UI 侧替换为
  * 本地化文案（下载断流修复 2026-12-02）。
  */
-const NETWORK_FAILURE_PATTERN =
+const DOWNLOAD_NETWORK_FAILURE_PATTERN =
   /stream was reset|connection reset|unexpected end of stream|broken pipe|socket timeout|timed out|timeout|failed to connect|network is unreachable|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i;
 
-export function isNetworkFailureMessage(message: string): boolean {
-  return NETWORK_FAILURE_PATTERN.test(message);
+// 非下载上下文不把裸 `timeout` 当网络错误（避免误改聊天/模型初始化错误码）
+const NETWORK_FAILURE_PATTERN =
+  /stream was reset|connection reset|unexpected end of stream|broken pipe|failed to connect|network is unreachable|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH/i;
+
+export function isNetworkFailureMessage(
+  message: string,
+  context?: ErrorState['context'],
+): boolean {
+  const pattern =
+    context === 'download'
+      ? DOWNLOAD_NETWORK_FAILURE_PATTERN
+      : NETWORK_FAILURE_PATTERN;
+  return pattern.test(message);
 }
 
 /**
@@ -142,7 +153,7 @@ export function createErrorState(
     // Handle error messages containing HTTP status codes (e.g., 'Client error: 403')
     if (typeof error.message === 'string') {
       const statusCodeMatch = error.message.match(
-        /(?:Client error:|status:?)\s*(\d{3})/i,
+        /(?:Client error:|status:?|HTTP)\s*(\d{3})/i,
       );
       if (statusCodeMatch) {
         const statusCode = parseInt(statusCodeMatch[1], 10);
@@ -169,7 +180,7 @@ export function createErrorState(
           // Other status codes (400, 404, etc.) - preserve the original message
           message = error.message;
         }
-      } else if (isNetworkFailureMessage(error.message)) {
+      } else if (isNetworkFailureMessage(error.message, context)) {
         code = 'network';
         message = error.message;
       } else if (

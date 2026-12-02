@@ -473,6 +473,18 @@ export function catalogEntryByFilename(
   return CATALOG_MODELS.find(m => m.file.name === filename);
 }
 
+/** 按文件名（主文件或 extras）查清单精确字节数；未入清单返回 undefined。 */
+export function catalogFileSizeByName(filename: string): number | undefined {
+  for (const entry of CATALOG_MODELS) {
+    for (const file of [entry.file, ...(entry.extras ?? [])]) {
+      if (file.name === filename) {
+        return file.sizeBytes;
+      }
+    }
+  }
+  return undefined;
+}
+
 /**
  * 按生图套件下载 stub id（`条目id/本地文件名`）反查条目与文件。
  * 下载器按 stub id 跟踪任务；失败重试需要它把「Try Again」路由回套件下载。

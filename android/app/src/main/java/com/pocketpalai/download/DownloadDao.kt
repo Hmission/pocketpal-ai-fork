@@ -28,4 +28,12 @@ interface DownloadDao {
 
     @Query("UPDATE downloads SET etag = :etag WHERE id = :downloadId")
     suspend fun updateEtag(downloadId: String, etag: String?)
+
+    /** 状态写入不覆盖用户取消（取消优先）；返回受影响行数，0 = 已被取消。 */
+    @Query("UPDATE downloads SET status = :status, error = :error WHERE id = :downloadId AND status != 'CANCELLED'")
+    suspend fun updateStatusUnlessCancelled(
+        downloadId: String,
+        status: DownloadStatus,
+        error: String? = null,
+    ): Int
 } 

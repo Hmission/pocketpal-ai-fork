@@ -1,6 +1,7 @@
 import {NativeModules, Platform, NativeEventEmitter} from 'react-native';
 
 import * as RNFS from '@dr.pogodin/react-native-fs';
+import DeviceInfo from 'react-native-device-info';
 
 import {basicModel} from '../../../../jest/fixtures/models';
 
@@ -105,6 +106,43 @@ describe('DownloadManager', () => {
     );
     expect(callbacks.onStart).toHaveBeenCalledWith('model-1');
     expect(downloadManager.isDownloading('model-1')).toBe(true);
+  });
+
+  it('requires only the remaining bytes when resuming a partial file', async () => {
+    NativeModules.DownloadModule.startDownload.mockResolvedValue({
+      downloadId: 'resume-1',
+    });
+    // basicModel.size = 2e9; 本地已有 1.9e9 → 只需 0.1e9；可用 0.5e9 足够
+    (RNFS.stat as jest.Mock).mockResolvedValueOnce({size: 1_900_000_000});
+    (DeviceInfo.getFreeDiskStorage as jest.Mock).mockResolvedValueOnce(
+      500_000_000,
+    );
+
+    await downloadManager.startDownload(basicModel, '/path/to/model.bin');
+
+    expect(NativeModules.DownloadModule.startDownload).toHaveBeenCalled();
+  });
+
+  it('passes expectedBytes only for catalog-verified files', async () => {
+    NativeModules.DownloadModule.startDownload.mockResolvedValue({
+      downloadId: 'catalog-1',
+    });
+
+    await downloadManager.startDownload(basicModel, '/path/to/model.bin');
+    expect(
+      NativeModules.DownloadModule.startDownload.mock.calls[0][1].expectedBytes,
+    ).toBeUndefined();
+
+    const catalogModel = {
+      ...basicModel,
+      id: 'catalog-model',
+      filename: 'sd35_medium_q4_k_m.gguf',
+      size: 1787064768,
+    };
+    await downloadManager.startDownload(catalogModel, '/path/to/model.bin');
+    expect(
+      NativeModules.DownloadModule.startDownload.mock.calls[1][1].expectedBytes,
+    ).toBe(1787064768);
   });
 
   it('starts a download on iOS', async () => {
@@ -245,10 +283,14 @@ describe('DownloadManager', () => {
 
     let beginCallback: any;
     let progressCallback: any;
+    let resolveDownload: (value: {statusCode: number}) => void = () => {};
+    const pendingDownload = new Promise<{statusCode: number}>(resolve => {
+      resolveDownload = resolve;
+    });
 
     const mockDownloadResult = {
       jobId: 456,
-      promise: Promise.resolve({statusCode: 200}),
+      promise: pendingDownload,
     };
 
     (RNFS.downloadFile as jest.Mock).mockImplementation(options => {
@@ -264,7 +306,9 @@ describe('DownloadManager', () => {
       '/path/to/model.bin',
     );
 
-    await jest.runAllTimersAsync();
+    // 真实事件循环冲刷：startDownload 在存储检查里多了 stat/hasEnoughSpace 的
+    // 异步跳数，单次 runAllTimersAsync 不足以推进到 RNFS.downloadFile
+    await new Promise(resolve => setImmediate(resolve));
 
     expect(RNFS.mkdir).toHaveBeenCalledWith('/path/to');
 
@@ -313,7 +357,8 @@ describe('DownloadManager', () => {
       }),
     );
 
-    // Wait for the download promise to resolve
+    // Complete the download after the mid-flight assertions
+    resolveDownload({statusCode: 200});
     await downloadPromise;
 
     expect(callbacks.onComplete).toHaveBeenCalledWith('model-1');

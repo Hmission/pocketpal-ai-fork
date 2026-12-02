@@ -9,6 +9,8 @@ export interface DownloadConfig {
   priority?: number;
   /** 期望字节数（catalog 清单透传；0/缺省 = 未知，原生跳过完成态硬校验） */
   expectedBytes?: number;
+  /** A/B 实验：强制 HTTP/1.1（默认 false；仅调试触发面使用） */
+  forceHttp1?: boolean;
 }
 
 export interface DownloadResponse {

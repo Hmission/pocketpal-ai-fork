@@ -21,6 +21,10 @@ export async function getLocalFileInfo(
   try {
     const info = await RNFS.stat(path);
     const size = Number(info?.size ?? 0);
+    if (expectedBytes <= 0) {
+      // 期望值未知：无法核验，按完整处理（catalog 调用不会走到这里）
+      return {state: 'complete', size};
+    }
     const state: LocalFileState =
       size === expectedBytes
         ? 'complete'

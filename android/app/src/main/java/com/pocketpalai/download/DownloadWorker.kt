@@ -106,8 +106,21 @@ class DownloadWorker(
             )
         }
 
-        val existingBytes = if (file.exists()) file.length() else 0L
+        var existingBytes = if (file.exists()) file.length() else 0L
         Log.d(TAG, "Resume state: existing=$existingBytes expected=$expectedBytes for ID: $downloadId")
+
+        // 已完成：上次进程在 COMPLETED 落库前被杀 / JS 重试了已完整的文件。
+        // 不得再发 Range（bytes=total- 会得到 416，旧逻辑会误删完整文件）。
+        if (expectedBytes > 0 && existingBytes == expectedBytes) {
+            Log.d(TAG, "File already complete; skipping network for ID: $downloadId")
+            downloadDao.updateProgress(
+                downloadId,
+                existingBytes,
+                expectedBytes,
+                DownloadStatus.COMPLETED,
+            )
+            return@withContext Result.success()
+        }
 
         // 本地半截文件比期望还大 = 脏数据，先清掉再请求（否则 Range 偏移必然错）
         if (existingBytes > 0 && expectedBytes > 0 && existingBytes > expectedBytes) {
@@ -115,11 +128,25 @@ class DownloadWorker(
             file.delete()
             downloadDao.updateEtag(downloadId, null)
             downloadDao.updateProgress(downloadId, 0, expectedBytes, DownloadStatus.RUNNING)
-            return@withContext retryOrFail(
-                downloadId,
-                DownloadFailureKind.SIZE_MISMATCH,
-                "Partial file larger than expected ($existingBytes > $expectedBytes)",
+            existingBytes = 0
+        }
+
+        // 无校验器（v2.0.2 之前留下的半截文件）无法保证本地前缀 = 远端当前版本，
+        // 拼上去可能得到同尺寸的损坏文件；宁可从头下，也不做未校验拼接。
+        if (existingBytes > 0 && download.etag == null) {
+            Log.w(
+                TAG,
+                "No validator for existing partial; restarting instead of unverified resume",
             )
+            file.delete()
+            downloadDao.updateEtag(downloadId, null)
+            downloadDao.updateProgress(
+                downloadId,
+                0,
+                expectedBytes.coerceAtLeast(download.totalBytes),
+                DownloadStatus.RUNNING,
+            )
+            existingBytes = 0
         }
 
         val request = Request.Builder()
@@ -136,7 +163,15 @@ class DownloadWorker(
             }
             .build()
 
-        downloadDao.updateStatus(downloadId, DownloadStatus.RUNNING)
+        val runningRows = downloadDao.updateStatusUnlessCancelled(
+            downloadId,
+            DownloadStatus.RUNNING,
+            null,
+        )
+        if (runningRows == 0) {
+            Log.d(TAG, "Download was cancelled before request; aborting: $downloadId")
+            return@withContext Result.failure()
+        }
 
         try {
             val client = buildClient(forceHttp1)
@@ -510,11 +545,24 @@ class DownloadWorker(
                 "Retrying download $downloadId after $kind " +
                     "(attempt ${runAttemptCount + 1}/${DownloadPolicy.MAX_ATTEMPTS}): $message",
             )
-            downloadDao.updateStatus(downloadId, DownloadStatus.RUNNING, null)
-            Result.retry()
+            val updated = downloadDao.updateStatusUnlessCancelled(
+                downloadId,
+                DownloadStatus.RUNNING,
+                null,
+            )
+            if (updated == 0) {
+                Log.d(TAG, "Download was cancelled; not scheduling retry: $downloadId")
+                Result.failure()
+            } else {
+                Result.retry()
+            }
         } else {
             Log.e(TAG, "Giving up on download $downloadId after $kind: $message")
-            downloadDao.updateStatus(downloadId, DownloadStatus.FAILED, message)
+            downloadDao.updateStatusUnlessCancelled(
+                downloadId,
+                DownloadStatus.FAILED,
+                message,
+            )
             Result.failure()
         }
     }
@@ -530,7 +578,11 @@ class DownloadWorker(
         private const val CHANNEL_ID = "model_download_channel"
         private const val NOTIFICATION_ID_BASE = 7100
 
-        fun createWorkRequest(downloadId: String, progressInterval: Long = DEFAULT_PROGRESS_INTERVAL): OneTimeWorkRequest {
+        fun createWorkRequest(
+            downloadId: String,
+            progressInterval: Long = DEFAULT_PROGRESS_INTERVAL,
+            forceHttp1: Boolean = false,
+        ): OneTimeWorkRequest {
             Log.d(TAG, "Creating work request for download ID: $downloadId with progress interval: $progressInterval ms")
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
@@ -542,6 +594,8 @@ class DownloadWorker(
                     workDataOf(
                         KEY_DOWNLOAD_ID to downloadId,
                         KEY_PROGRESS_INTERVAL to progressInterval,
+                        // A/B 实验开关：仅首次入队生效（重试/恢复不持久化该标志）
+                        KEY_FORCE_HTTP1 to forceHttp1,
                     ),
                 )
                 .setBackoffCriteria(
