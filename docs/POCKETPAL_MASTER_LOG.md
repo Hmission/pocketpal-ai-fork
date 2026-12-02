@@ -4280,11 +4280,13 @@ fetchModels(GET ${url}/v1/models, connection.ts:90) → pickModelListRows(data)
 - `expectedBytes` 只对 catalog 清单逐字节验证过的文件启用（用户自加 HF 模型的 size 快照不再被完成态硬校验误杀）；
 - 取消优先：DB 条件写 `updateStatusUnlessCancelled`，CANCELLED 不被 RUNNING/FAILED 覆盖；FileNotFoundException/SecurityException 不再按网络重试；`force_http1` 开关接通 `DownloadConfig`；
 - 模型页 helper 对 expected<=0 不判 oversized；重试再次失败保留 `downloadUrl`；错误网络文案识别限定 download 上下文（裸 timeout 不误改聊天错误码）；
-- 测试：新增/更新 7 例（HTTP 401/403/503、timeout 上下文、catalog 大小查询、续传剩余空间、expectedBytes 范围、重试保留源、未知期望大小）+ JVM 文件系统错误分类；iOS 用例改可控 deferred 消除时序依赖；全量 jest 复跑见下。
+- 测试：新增/更新 7 例（HTTP 401/403/503、timeout 上下文、catalog 大小查询、续传剩余空间、expectedBytes 范围、重试保留源、未知期望大小）+ JVM 文件系统错误分类；iOS 用例改可控 deferred 消除时序依赖。
+
+**发版读数（2026-12-02）**：tsc 0 错；全量 jest **355 套 / 4975 过 + 2 skip / 318 快照 / exit 0**，`Exceeded timeout of` 命中 **0**；五闸全 0；`l10n:validate` 通过；`assembleProdRelease` **BUILD SUCCESSFUL in 4m39s**；APK 实读 `versionName=2.0.2 / versionCode=146`、签名 `fac61745…`（与 v2.0.1 同一 debug 证书）。README 下载源章节已随 `c43ce46` 上线；Release 资产直链实测 200、字节数一致。
 
 **诚实边界**
 - **真机断连续传未验**：App 无「任意 URL 下载」入口，端侧 Worker 无法指向本地验证台（设备 66b1777f 在线但无触发面；本轮不为此加调试后门）。原生路径只到编译/单测口径。
 - Android 13+ 未授权 `POST_NOTIFICATIONS` 时下载通知可能不可见（前台服务本身仍生效）。
 - `force_http1` 未启用：待真机日志证明 h2 重置占比后再定，不拿未证实假设当默认。
 - SD3.5 的 HF VAE 仍为 gated：维持 token 引导/魔搭，未验证同哈希前不换源。
-- 未 push（待大王指令）。
+- 已推送 `main` + annotated tag `v2.0.2`，并发布 GitHub Release：`PocketChick-2.0.2-20261202.apk`（496,520,653 B；debug 签名与 v2.0.1 同证书 `fac61745…`，可覆盖安装）。
